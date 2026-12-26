@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { extractPasses, MAX_PASS_AGE_MS } from './parsers.mjs';
 
 export function parseXPosts(posts, now = Date.now()) {
@@ -9,7 +10,7 @@ export function parseXPosts(posts, now = Date.now()) {
   });
 }
 
-export async function scanXSearch(apiKey, now = Date.now(), request = fetch) {
+export async function scanXSearch(apiKey, now = Date.now(), request = fetch, wait = sleep) {
   if (!apiKey) throw new Error('X keyword search needs the WEIR_API_KEY secret');
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
   async function api(path, body) {
@@ -28,6 +29,21 @@ export async function scanXSearch(apiKey, now = Date.now(), request = fetch) {
       throw error;
     }
     return response.json();
+  }
+
+  // The provider turns free accounts away while X is busy, uncharged, and says when to retry.
+  // Two short waits per scan stay well inside the five-minute job limit.
+  let retries = 2;
+  async function search(body) {
+    try {
+      return await api('x/search', body);
+    } catch (error) {
+      const delay = error.retryAt - now;
+      if (error.status !== 429 || retries === 0 || !(delay <= 60_000)) throw error;
+      retries -= 1;
+      await wait(delay);
+      return search(body);
+    }
   }
 
   const usage = await api('usage');
@@ -54,9 +70,9 @@ export async function scanXSearch(apiKey, now = Date.now(), request = fetch) {
     };
     let data;
     try {
-      data = await api('x/search', searchBody);
+      data = await search(searchBody);
     } catch (error) {
-      if (page > 0 && error.budgetPaused) break;
+      if (page > 0 && (error.budgetPaused || error.status === 429)) break;
       throw error;
     }
     if (!Array.isArray(data.data)) throw new Error('X search response is missing posts');

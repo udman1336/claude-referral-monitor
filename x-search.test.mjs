@@ -41,3 +41,36 @@ test('X search refuses to use a paid balance after free credits run out', async 
   await assert.rejects(scanXSearch('test-key', now, request), /free.*exhausted/i);
   assert.equal(calls, 1);
 });
+
+const busy = (seconds, status = 429) => new Response('{}', { status, headers: { 'retry-after': String(seconds) } });
+
+async function scanWith(...responses) {
+  const waits = [];
+  const request = async url => url.endsWith('/usage')
+    ? Response.json({ data: { freeGrant: { remaining: 100 } } })
+    : responses.shift();
+  const result = await scanXSearch('test-key', now, request, async ms => { waits.push(ms); }).catch(error => error);
+  return { result, waits, unused: responses.length };
+}
+
+test('X search waits out a short busy spell and retries', async () => {
+  const { result, waits } = await scanWith(busy(5), busy(10), Response.json({ data: [post('anyUser', 'freshCode1')], meta: {} }));
+  assert.deepEqual(result.map(pass => pass.code), ['freshCode1']);
+  assert.deepEqual(waits, [5_000, 10_000]);
+});
+
+test('X search gives up after two retries, a long wait, no stated wait, or another error', async () => {
+  const exhausted = await scanWith(busy(5), busy(5), busy(5), busy(5));
+  assert.equal(exhausted.result.status, 429);
+  assert.equal(exhausted.unused, 1);
+  for (const response of [busy(600), new Response('{}', { status: 429 }), busy(5, 503)]) {
+    const { result, waits } = await scanWith(response);
+    assert.ok(result instanceof Error);
+    assert.deepEqual(waits, []);
+  }
+});
+
+test('X search keeps earlier pages when a later page is refused', async () => {
+  const { result } = await scanWith(Response.json({ data: [post('anyUser', 'freshCode1')], meta: { nextCursor: 'two' } }), busy(600));
+  assert.deepEqual(result.map(pass => pass.code), ['freshCode1']);
+});

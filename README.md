@@ -14,7 +14,7 @@ Weir provides 5,000 recurring free credits per month with no card. Each search c
 
 Reddit public keyword search also uses Weir, across communities rather than a fixed account list. This searches post titles and bodies, not all comment text. Direct Reddit developer access was requested on November 18, 2026 and is awaiting approval. The provider integration is independent of that request.
 
-On HTTP 429 or 503 the monitor waits at least 30 minutes, respecting longer Retry-After headers. On HTTP 403 it waits at least six hours. Access to blocked Reddit sources through the approved Data API requires separate credentials and Reddit approval. At setup, Weir also reported that Reddit was refusing its requests. Failed provider calls are not charged, and scheduled retries resume when that source recovers.
+On HTTP 429 or 503 the monitor waits at least 30 minutes, respecting longer Retry-After headers. X search waits at least 20 minutes so the next scan can try again, and first retries up to twice within the same scan when the provider asks for a wait of a minute or less. On HTTP 403 it waits at least six hours. Access to blocked Reddit sources through the approved Data API requires separate credentials and Reddit approval. At setup, Weir also reported that Reddit was refusing its requests. Failed provider calls are not charged, and scheduled retries resume when that source recovers.
 
 Only links with source publication dates within the last 40 minutes qualify. Crossed-out links, directory entries marked retired, and offers explicitly marked claimed or expired are excluded. Query strings are removed and sent codes are deduplicated persistently. Availability at redemption remains unverified.
 

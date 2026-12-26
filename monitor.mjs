@@ -78,7 +78,7 @@ async function scanSource(source) {
     return passes;
   } catch (error) {
     if ([429, 403, 503].includes(error.status)) {
-      const defaultDelay = error.status === 403 ? 6 * 3_600_000 : 30 * 60_000;
+      const defaultDelay = error.status === 403 ? 6 * 3_600_000 : source.retryDelay ?? 30 * 60_000;
       const retryTime = Math.max(error.retryAt || 0, now + defaultDelay);
       state.sourceBackoff[source.name] = new Date(retryTime).toISOString();
     }
@@ -122,7 +122,8 @@ const sources = [
   { name: 'NodeLoc', scan: () => scanFeed('https://www.nodeloc.com/latest.rss') },
   { name: 'Linux.do', scan: () => scanFeed('https://linux.do/latest.rss') },
   { name: 'Hacker News', scan: scanHackerNews },
-  { name: 'X public keyword search', scan: scanXKeywords },
+  // Shorter than the 30 minutes between scans, so a busy spell never skips the next one.
+  { name: 'X public keyword search', scan: scanXKeywords, retryDelay: 20 * 60_000 },
   { name: 'Reddit public keyword search', scan: scanRedditKeywords },
   { name: 'Reddit posts', scan: () => scanFeed('https://www.reddit.com/r/ClaudeAI+ClaudeCode+claude+Claudeopus+Referrallinks/new/.rss?limit=100') },
   { name: 'Reddit comments', scan: () => scanFeed('https://www.reddit.com/r/ClaudeAI+ClaudeCode+claude+Claudeopus/comments/.rss?limit=100') },
