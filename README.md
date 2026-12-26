@@ -32,4 +32,4 @@ GitHub schedules can be delayed or skipped during high load, so the thirty-minut
 
 ## Development
 
-Use Node.js 22 or newer. Run `npm ci`, then `npm test`. Use `node monitor.mjs --dry-run` to scan without sending messages or updating state. For delivery, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the environment. Set `DISCORD_WEBHOOK_URL` to also post alerts to Discord; if it is unset, Discord is skipped. Never commit credentials.
+Use Node.js 22 or newer. Run `npm ci`, then `npm test`. Use `node monitor.mjs --dry-run` to scan without sending messages or updating state. For delivery, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the environment. Set `DISCORD_WEBHOOK_URL` to also post alerts to Discord; if it is unset, Discord is skipped. With `DISCORD_BOT_TOKEN` also set, alerts use the current global name and avatar of the user ID in `discord.mjs`; otherwise they use the webhook's own. Never commit credentials.

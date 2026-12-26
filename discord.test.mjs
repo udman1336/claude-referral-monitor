@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discordPasses, sendDiscord } from './discord.mjs';
 
+function restoreEnv(t) {
+  const original = { ...process.env };
+  t.after(() => { process.env = original; });
+}
+
 test('Discord alerts link every pass and fit the 2000 character limit', () => {
   const passes = Array.from({ length: 5 }, (_, index) => ({
     url: `https://claude.ai/referral/passCode${index}`,
@@ -14,8 +19,8 @@ test('Discord alerts link every pass and fit the 2000 character limit', () => {
 });
 
 test('Discord is optional, and its failures neither throw nor log the webhook URL', async t => {
-  const original = process.env.DISCORD_WEBHOOK_URL;
-  t.after(() => { if (original === undefined) delete process.env.DISCORD_WEBHOOK_URL; else process.env.DISCORD_WEBHOOK_URL = original; });
+  restoreEnv(t);
+  delete process.env.DISCORD_BOT_TOKEN;
   const log = t.mock.method(console, 'log', () => {});
   delete process.env.DISCORD_WEBHOOK_URL;
   assert.equal(await sendDiscord('x', () => assert.fail('must not send')), false);
@@ -27,4 +32,31 @@ test('Discord is optional, and its failures neither throw nor log the webhook UR
   assert.equal(await sendDiscord('x', async () => ({ ok: false, status: 404 })), false);
   assert.equal(await sendDiscord('x', async url => { throw new Error(url); }), false);
   assert.ok(!JSON.stringify(log.mock.calls.map(call => call.arguments)).includes('secret'));
+});
+
+test('Discord alerts copy the global name and avatar, and still send when the lookup fails', async t => {
+  restoreEnv(t);
+  t.mock.method(console, 'log', () => {});
+  process.env.DISCORD_WEBHOOK_URL = 'https://discord.test/secret';
+  process.env.DISCORD_BOT_TOKEN = 'token';
+  const send = async lookup => {
+    let body;
+    const sent = await sendDiscord('hello', async (url, options) => {
+      if (options.method !== 'POST') return lookup();
+      body = JSON.parse(options.body);
+      return { ok: true };
+    });
+    assert.equal(sent, true);
+    return body;
+  };
+  const user = data => () => ({ ok: true, json: async () => ({ username: 'handle', ...data }) });
+
+  const copied = await send(user({ global_name: 'Shown Name', avatar: 'abc' }));
+  assert.equal(copied.username, 'Shown Name');
+  assert.equal(copied.avatar_url, 'https://cdn.discordapp.com/avatars/1455600089719504950/abc.png?size=256');
+  const plain = { content: 'hello', allowed_mentions: { parse: [] } };
+  assert.deepEqual(await send(user({ global_name: null, avatar: null })), plain);
+  assert.deepEqual(await send(user({ global_name: 'My Discord', avatar: null })), plain);
+  assert.deepEqual(await send(() => ({ ok: false, status: 401 })), plain);
+  assert.deepEqual(await send(() => { throw new Error('offline'); }), plain);
 });
