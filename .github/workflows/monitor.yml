@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       test_delivery:
-        description: Send a cloud connectivity test to Telegram
+        description: Send a cloud connectivity test to Telegram and Discord
         type: boolean
         default: false
       setup_bot:
@@ -43,6 +43,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           WEIR_API_KEY: ${{ secrets.WEIR_API_KEY }}
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
           TEST_DELIVERY: ${{ inputs.test_delivery }}

@@ -5,6 +5,7 @@ import { scanRedditSearch } from './reddit-search.mjs';
 import { createBudgetedRequest } from './credit-budget.mjs';
 import { defaultControls, readControls, publishSnapshot } from './bot-storage.mjs';
 import { sendTelegram } from './telegram.mjs';
+import { discordPasses, sendDiscord } from './discord.mjs';
 import { escapeHtml, passCard } from './bot-ui.mjs';
 
 const statePath = new URL('./state.json', import.meta.url);
@@ -108,8 +109,9 @@ async function saveState() {
   await rename(temporary, statePath);
 }
 
-async function telegram(text) {
-  return sendTelegram(escapeHtml(text));
+async function notify(text) {
+  await sendTelegram(escapeHtml(text));
+  await sendDiscord(text);
 }
 
 const sources = [
@@ -152,12 +154,12 @@ state.sources = { available: successful, unavailable: failed };
 
 try {
   if (publicSearchQuotaLow && !dryRun && state.quotaNoticeMonth !== today.slice(0, 7)) {
-    await telegram('Public search is nearing its free monthly credit limit. Some keyword searches are paused until credits reset. Other sources continue.');
+    await notify('Public search is nearing its free monthly credit limit. Some keyword searches are paused until credits reset. Other sources continue.');
     state.quotaNoticeMonth = today.slice(0, 7);
   }
   if (!successful.length) {
     if (!dryRun && state.outageAlertDay !== today) {
-      await telegram('Claude referral monitor could not read any public sources. Check the GitHub Actions run for details. The next scheduled run will retry.');
+      await notify('Claude referral monitor could not read any public sources. Check the GitHub Actions run for details. The next scheduled run will retry.');
       state.outageAlertDay = today;
     }
     throw new Error('All public sources are unavailable');
@@ -185,9 +187,10 @@ try {
       delivered.push({ ...passes[index], messageId: message.message_id, batchIndex: index });
     });
     await saveState();
+    await sendDiscord(discordPasses(passes));
   }
   if (testDelivery && !dryRun) {
-    await telegram(`Cloud monitor is running on GitHub Actions. Your PC can be switched off.\n\nChecks are scheduled every 30 minutes, with possible GitHub scheduling delays. X and Reddit public searches use a daily free-credit budget.\n\nSources currently readable: ${successful.join(', ')}.${failed.length ? `\nTemporarily unavailable: ${failed.join(', ')}.` : ''}`);
+    await notify(`Cloud monitor is running on GitHub Actions. Your PC can be switched off.\n\nChecks are scheduled every 30 minutes, with possible GitHub scheduling delays. X and Reddit public searches use a daily free-credit budget.\n\nSources currently readable: ${successful.join(', ')}.${failed.length ? `\nTemporarily unavailable: ${failed.join(', ')}.` : ''}`);
     console.log('Cloud Telegram test delivered successfully');
   }
 

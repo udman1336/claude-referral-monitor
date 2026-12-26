@@ -1,8 +1,8 @@
 # Claude referral monitor
 
-Checks public feeds and a guest pass directory for new `claude.ai/referral/` links and sends them to Telegram. Runs on standard GitHub Actions Ubuntu runners every thirty minutes. Your computer can be off.
+Checks public feeds and a guest pass directory for new `claude.ai/referral/` links and sends them to Telegram and, optionally, a Discord webhook. Runs on standard GitHub Actions Ubuntu runners every thirty minutes. Your computer can be off.
 
-The repository is public so standard Actions compute is free. Telegram credentials live in encrypted repository secrets. State contains hashes of delivered referral codes and daily source availability. No paid search or model API is used. No Actions artifacts or caches are created.
+The repository is public so standard Actions compute is free. Telegram and Discord credentials live in encrypted repository secrets. State contains hashes of delivered referral codes and daily source availability. No paid search or model API is used. No Actions artifacts or caches are created.
 
 ## Sources and filtering
 
@@ -26,10 +26,10 @@ Controls and the most recent 30 pass records live in a private Vercel Blob store
 
 The bot's compact hierarchy and primary actions were inspired by [Saasbright](https://www.framer.com/marketplace/templates/saasbright/), adapted to Telegram-native typography and buttons.
 
-Open Actions → Claude referral monitor → Run workflow for an immediate scan. Enable the test-delivery input for a Telegram connectivity test. Disable the workflow from its Actions menu to stop monitoring.
+Open Actions → Claude referral monitor → Run workflow for an immediate scan. Enable the test-delivery input for a Telegram and Discord connectivity test. Disable the workflow from its Actions menu to stop monitoring.
 
 GitHub schedules can be delayed or skipped during high load, so the thirty-minute cadence is approximate. A small daily state commit keeps normal repository activity present. GitHub can disable public-repository schedules after 60 days without activity, so check Actions if alerts stop.
 
 ## Development
 
-Use Node.js 22 or newer. Run `npm ci`, then `npm test`. Use `node monitor.mjs --dry-run` to scan without sending messages or updating state. For delivery, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the environment. Never commit credentials.
+Use Node.js 22 or newer. Run `npm ci`, then `npm test`. Use `node monitor.mjs --dry-run` to scan without sending messages or updating state. For delivery, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the environment. Set `DISCORD_WEBHOOK_URL` to also post alerts to Discord; if it is unset, Discord is skipped. Never commit credentials.
